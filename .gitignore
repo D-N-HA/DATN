@@ -5,9 +5,13 @@ db.sqlite3
 # Môi trường ảo, thư viện & Cache
 venv/
 env/
+.venv/
 __pycache__/
 *.pyc
 node_modules/
+
+# File sinh ra khi build (Render chạy collectstatic)
+staticfiles/
 
 # File cấu hình VS Code
 .vscode/

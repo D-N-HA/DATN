@@ -13,7 +13,8 @@ from dotenv import load_dotenv
 CSRF_TRUSTED_ORIGINS = [
     'https://web-production-9c2ee.up.railway.app',
     'https://*.up.railway.app',
-]
+    'https://*.onrender.com',
+] + [o.strip() for o in os.getenv('CSRF_TRUSTED_ORIGINS', '').split(',') if o.strip()]
 
 # Railway (và nhiều PaaS khác) terminate TLS ở load balancer rồi forward HTTP
 # nội bộ về app. Django cần đọc header X-Forwarded-Proto để nhận biết request
@@ -236,10 +237,17 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 STATICFILES_DIRS = [
     BASE_DIR / 'client' / 'static',
 ]
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+# Django 6 đã bỏ STATICFILES_STORAGE / DEFAULT_FILE_STORAGE — dùng STORAGES.
+STORAGES = {
+    'default': {
+        'BACKEND': 'cloudinary_storage.storage.MediaCloudinaryStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+    },
+}
 
 # Media / uploaded files
-DEFAULT_FILE_STORAGE = 'cloudinary_storage.storage.MediaCloudinaryStorage'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
