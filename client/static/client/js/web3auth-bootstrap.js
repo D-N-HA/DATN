@@ -1,4 +1,4 @@
-console.log("=== FILE BOOTSTRAP V9 ĐÃ CHẠY ===");
+console.log("=== FILE BOOTSTRAP V11 ĐÃ CHẠY ===");
 
 window.addEventListener("load", async function () {
   console.log("=== WINDOW LOAD ĐÃ CHẠY ===");
@@ -123,7 +123,7 @@ window.addEventListener("load", async function () {
 
     try {
       if (web3auth && typeof web3auth.logout === "function") {
-        await web3auth.logout();
+        await web3auth.logout({ cleanup: true });
         console.log("[DCP][Web3Auth] logout Web3Auth thành công.");
       }
     } catch (logoutError) {
@@ -141,29 +141,21 @@ window.addEventListener("load", async function () {
     window.location.href = "/admin/dangxuat/";
   }
 
-  var Web3AuthClass =
-    window.NoModal &&
-    (window.NoModal.Web3AuthNoModal || window.NoModal.Web3Auth);
+  var SDK = window.Web3AuthSDK || {};
+  var Web3AuthClass = SDK.Web3Auth;
+  var NETWORK = SDK.WEB3AUTH_NETWORK || {};
+  var WALLET_CONNECTORS = SDK.WALLET_CONNECTORS || {};
+  var AUTH_CONNECTION = SDK.AUTH_CONNECTION || {};
 
-  var ProviderClass =
-    window.EthereumProvider &&
-    window.EthereumProvider.EthereumPrivateKeyProvider;
-
-  var AuthAdapterClass =
-    window.AuthAdapter &&
-    window.AuthAdapter.AuthAdapter;
-
-  console.log("[DCP][Web3Auth] class availability =", {
+  console.log("[DCP][Web3Auth] SDK availability =", {
     hasWeb3AuthClass: !!Web3AuthClass,
-    hasProviderClass: !!ProviderClass,
-    hasAuthAdapterClass: !!AuthAdapterClass,
-    noModalKeys: Object.keys(window.NoModal || {}),
-    ethereumProviderKeys: Object.keys(window.EthereumProvider || {}),
-    authAdapterKeys: Object.keys(window.AuthAdapter || {}),
+    networkKeys: Object.keys(NETWORK),
+    walletConnectors: WALLET_CONNECTORS,
+    authConnections: AUTH_CONNECTION,
   });
 
-  if (!Web3AuthClass || !ProviderClass || !AuthAdapterClass) {
-    console.error("[DCP][Web3Auth] FATAL: thiếu class v9.");
+  if (!Web3AuthClass) {
+    console.error("[DCP][Web3Auth] FATAL: thiếu Web3Auth class v11 (window.Web3AuthSDK).");
     return;
   }
 
@@ -177,60 +169,39 @@ window.addEventListener("load", async function () {
     return;
   }
 
-  var chainConfig = {
-    chainNamespace: "eip155",
-    chainId: "0xaa36a7",
-    rpcTarget: config.rpcTarget || "https://rpc.ankr.com/eth_sepolia",
-    displayName: config.displayName || "Ethereum Sepolia",
-    blockExplorerUrl: config.blockExplorerUrl || "https://sepolia.etherscan.io",
-    ticker: config.ticker || "ETH",
-    tickerName: config.tickerName || "Ethereum",
-  };
-
-  var privateKeyProvider = null;
   var web3auth = null;
 
-  try {
-    privateKeyProvider = new ProviderClass({
-      config: { chainConfig: chainConfig },
-    });
+  function getProvider() {
+    if (!web3auth || !web3auth.connection) return null;
+    return web3auth.connection.ethereumProvider || null;
+  }
 
+  try {
     web3auth = new Web3AuthClass({
       clientId: clientId,
       web3AuthNetwork: config.network || "sapphire_devnet",
-      chainConfig: chainConfig,
-      privateKeyProvider: privateKeyProvider,
       sessionTime: 604800,
     });
 
-    var authAdapter = new AuthAdapterClass({
-      adapterSettings: {
-        uxMode: "popup",
-        redirectUrl: window.location.origin,
-      },
-    });
-
-    web3auth.configureAdapter(authAdapter);
-    console.log("[DCP][Web3Auth] adapter configured");
-
     await web3auth.init();
-    console.log("[DCP][Web3Auth] init xong. status =", web3auth.status);
+    console.log("[DCP][Web3Auth] init xong. status =", web3auth.status, "connected =", web3auth.connected);
 
-    if (web3auth.provider) {
+    var initialProvider = getProvider();
+    if (initialProvider) {
       console.log("[DCP][Web3Auth] phát hiện provider sau init, đang hydrate session...");
-      var hydratedAddress = await resolveAddressFromProvider(web3auth.provider);
+      var hydratedAddress = await resolveAddressFromProvider(initialProvider);
       if (hydratedAddress) {
         console.log("[DCP][Web3Auth] hydrate thành công. address =", hydratedAddress);
         updateWalletBadge(hydratedAddress);
-        
+
         // Kiểm tra xem URL có hash từ redirect về hay không
         // Nếu có, đây là luồng vừa login xong, cần đẩy dữ liệu lên Django
         if (window.location.hash.includes("access_token") || window.location.hash.includes("state")) {
             console.log("[DCP][Web3Auth] Phát hiện redirect hash, tự động đồng bộ session...");
-            
+
             // Xóa hash trên URL để URL sạch đẹp hơn
             history.replaceState(null, null, ' ');
-            
+
             var userInfo = {};
             if (typeof web3auth.getUserInfo === "function") {
                 try {
@@ -257,7 +228,7 @@ window.addEventListener("load", async function () {
                     smart_account_address: hydratedAddress,
                     provider: "web3auth_google",
                 });
-                
+
                 showToast("Đăng nhập Web3 thành công!");
                 setTimeout(function() { window.location.reload(); }, 1000);
             } catch (err) {
@@ -284,23 +255,21 @@ window.addEventListener("load", async function () {
 
     try {
       console.log("[DCP][Web3Auth] 2. status trước connect =", web3auth.status);
-      var provider = null;
+      var provider = getProvider();
 
-      if (web3auth.connected || web3auth.status === "connected") {
-        console.log("[DCP][Web3Auth] 2a. Đã có session sẵn, thử dùng provider hiện tại...");
-        provider = web3auth.provider;
-
-        if (!provider) {
-          console.log("[DCP][Web3Auth] 2b. Connected nhưng provider rỗng, logout để dọn session kẹt...");
-          await web3auth.logout();
-          provider = await web3auth.connectTo("auth", {
-            loginProvider: "google",
-          });
+      if (!provider) {
+        if (web3auth.connected) {
+          console.log("[DCP][Web3Auth] 2a. Connected nhưng provider rỗng, logout để dọn session kẹt...");
+          try {
+            await web3auth.logout({ cleanup: true });
+          } catch (e) {
+            console.warn("[DCP][Web3Auth] logout dọn session lỗi:", e);
+          }
         }
-      } else {
-        provider = await web3auth.connectTo("auth", {
-          loginProvider: "google",
+        await web3auth.connectTo(WALLET_CONNECTORS.AUTH || "auth", {
+          authConnection: AUTH_CONNECTION.GOOGLE || "google",
         });
+        provider = getProvider();
       }
 
       console.log("[DCP][Web3Auth] 3. provider sau connect =", provider);
@@ -380,6 +349,7 @@ window.addEventListener("load", async function () {
 
   window.dcpWeb3 = {
     web3auth: web3auth,
+    getProvider: getProvider,
     handleLoginClick: handleLoginClick,
     logoutAllSessions: logoutAllSessions,
   };

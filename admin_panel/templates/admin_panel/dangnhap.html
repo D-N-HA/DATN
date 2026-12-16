@@ -104,13 +104,12 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     
-    <!-- --- Web3Auth V9 Scripts --- -->
+    <!-- --- Web3Auth v11 Scripts --- -->
     <script>window.global = window;</script>
-    <script src="{% static 'client/js/web3auth-no-modal.js' %}"></script>
-    <script src="{% static 'client/js/web3auth-eth-provider.js' %}"></script>
-    <script src="{% static 'client/js/auth-adapter.js' %}"></script>
+    <link rel="stylesheet" href="{% static 'client/js/web3auth-v11.css' %}">
+    <script src="{% static 'client/js/web3auth-v11.bundle.js' %}"></script>
     {{ web3auth_public_config|json_script:"web3auth-config" }}
-    <script src="{% static 'client/js/web3auth-bootstrap.js' %}"></script>
+    <script src="{% static 'client/js/web3auth-bootstrap.js' %}?v=11"></script>
 
     <script>
     // Simple toast dismissal for this page

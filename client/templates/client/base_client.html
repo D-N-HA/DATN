@@ -567,14 +567,12 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <!-- 1. Polyfill -->
     <script>window.global = window;</script>
-    <!-- 2. Web3Auth Core & Provider -->
-    <script src="{% static 'client/js/web3auth-no-modal.js' %}"></script>
-    <script src="{% static 'client/js/web3auth-eth-provider.js' %}"></script>
-    <!-- 3. Auth Adapter -->
-    <script src="{% static 'client/js/auth-adapter.js' %}"></script>
+    <!-- 2. Web3Auth v11 SDK (bundle) -->
+    <link rel="stylesheet" href="{% static 'client/js/web3auth-v11.css' %}">
+    <script src="{% static 'client/js/web3auth-v11.bundle.js' %}"></script>
     {{ web3auth_public_config|json_script:"web3auth-config" }}
-    <!-- 4. Our Bootstrap Logic (MUST BE LAST) -->
-    <script src="{% static 'client/js/web3auth-bootstrap.js' %}?v=2"></script>
+    <!-- 3. Our Bootstrap Logic (MUST BE LAST) -->
+    <script src="{% static 'client/js/web3auth-bootstrap.js' %}?v=11"></script>
 
     <script>
     // Toast Notification System
